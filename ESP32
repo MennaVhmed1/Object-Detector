@@ -1,0 +1,87 @@
+#include <WiFi.h>
+#include <ThingSpeak.h>
+
+// WiFi
+const char* ssid = "Bsella";
+const char* password = "12345678";
+// ThingSpeak
+WiFiClient client;
+unsigned long channelID = 3191415;
+const char* writeAPIKey = "XNFKPWVWTX1N792N";
+
+// Ultrasonic pins
+int trigPin = 23;
+int echoPin = 22;
+
+// LEDs and buzzer
+int redLED = 5;
+int greenLED = 18;
+int buzzerPin = 19;
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  pinMode(redLED, OUTPUT);
+  pinMode(greenLED, OUTPUT);
+  pinMode(buzzerPin, OUTPUT);
+
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting to WiFi...");
+  while (WiFi.status() != WL_CONNECTED) {
+    Serial.print(".");
+    delay(500);
+  }
+  Serial.println("\nWiFi Connected!");
+
+  ThingSpeak.begin(client);
+}
+
+float getDistanceCM() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  long duration = pulseIn(echoPin, HIGH);
+  return duration * 0.034 / 2;
+}
+
+void loop() {
+  float distance = getDistanceCM();
+  float distanceToSend = (distance > 20) ? 0 : distance;
+
+  Serial.printf("Distance: %.2f cm, Sending: %.2f\n", distance, distanceToSend);
+
+  // Control LEDs and buzzer locally
+  if (distance < 10) {
+    digitalWrite(redLED, HIGH);
+    digitalWrite(greenLED, LOW);
+    digitalWrite(buzzerPin, HIGH);
+  }
+  else if (distance <= 20) {
+    digitalWrite(redLED, LOW);
+    digitalWrite(greenLED, HIGH);
+    digitalWrite(buzzerPin, LOW);
+  }
+  else { // distance > 20
+    digitalWrite(redLED, LOW);
+    digitalWrite(greenLED, LOW);
+    digitalWrite(buzzerPin, LOW);
+  }
+
+  // Send distance to ThingSpeak
+  ThingSpeak.setField(1, distanceToSend);
+  int status = ThingSpeak.writeFields(channelID, writeAPIKey);
+
+  if (status == 200)
+    Serial.println("Distance uploaded!");
+  else
+    Serial.println("Upload failed :(");
+
+  delay(16000);
+}
