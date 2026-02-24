@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <title>Ultrasonic Sensor Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f7f7f7;
+            padding: 30px;
+        }
+        h2 {
+            text-align: center;
+        }
+        #dataTable {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        #dataTable th, #dataTable td {
+            padding: 12px;
+            border: 1px solid #ccc;
+            text-align: center;
+        }
+        #dataTable th {
+            background-color: #333;
+            color: white;
+        }
+        .no-object {
+            color: rgb(0, 0, 0);
+            font-weight: bold;
+        }
+        .distance {
+            color: green;
+            font-weight: bold;
+        }
+        .warning {
+            color: rgb(255, 0, 0);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Ultrasonic Sensor Live Dashboard</h2>
+    <table id="dataTable">
+        <tr>
+            <th>Timestamp</th>
+            <th>Distance</th>
+        </tr>
+    </table>
+
+    <script>
+        const CHANNEL_ID = "3191415";
+        const API_KEY = "TKITRQBV6PDR306R";
+
+        function fetchData() {
+            const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?api_key=${API_KEY}&results=20`;
+
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    const table = document.getElementById("dataTable");
+
+                    table.innerHTML = `
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Distance</th>
+                        </tr>
+                    `;
+
+                    data.feeds.forEach(feed => {
+                        const timestamp = feed.created_at;
+                        const value = feed.field1;
+
+                        const numValue = parseFloat(value);
+
+                        const row = document.createElement("tr");
+
+                        const timeCell = document.createElement("td");
+                        timeCell.textContent = new Date(timestamp).toLocaleString();
+
+                        const valueCell = document.createElement("td");
+
+                        // FIX: detect 0.00000, 0, 0.0, etc.
+                        if (!numValue) {
+                            valueCell.innerHTML = "<span class='no-object'>Nothing detected</span>";
+                        } else if (numValue>=10){
+                            valueCell.innerHTML = `<span class='distance'>${numValue} cm</span>`;
+                        }else{
+                            valueCell.innerHTML = `<span class='warning'>Warning ${numValue} cm</span>`;
+                        }
+
+                        row.appendChild(timeCell);
+                        row.appendChild(valueCell);
+                        table.appendChild(row);
+                    });
+                });
+        }
+
+        fetchData();
+        setInterval(fetchData, 10000);
+    </script>
+
+</body>
+</html>
